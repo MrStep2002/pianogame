@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enter — Alex Monroe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:  #0d1117;
+      --deep:  #111827;
+      --panel: #161d2b;
+      --cream: #f2ead8;
+      --gold:  #c9a84c;
+      --muted: #8898aa;
+      --rule:  rgba(242,234,216,0.1);
+      --white-key: #f0e6cc;
+      --white-key-active: #c9a84c;
+      --black-key: #1a1f2e;
+      --black-key-active: #c9a84c;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--navy);
+      color: var(--cream);
+      font-family: 'Cormorant Garamond', serif;
+      overflow: hidden;
+    }
+
+    /* ── Grid background ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(var(--rule) 1px, transparent 1px),
+        linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Main gate wrapper ── */
+    #gate {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 2.5rem;
+      z-index: 10;
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+    #gate.unlocking {
+      opacity: 0;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+
+    /* ── Header text ── */
+    .gate-eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      text-align: center;
+    }
+    .gate-title {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 300;
+      text-align: center;
+      line-height: 1.15;
+      color: var(--cream);
+    }
+    .gate-title em { font-style: italic; color: var(--gold); }
+    .gate-subtitle {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-align: center;
+      margin-top: -1.5rem;
+    }
+
+    /* ── Melody display ── */
+    .melody-display {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .note-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(201,168,76,0.35);
+      background: transparent;
+      transition: background 0.15s, border-color 0.15s, transform 0.15s;
+    }
+    .note-dot.hit {
+      background: var(--gold);
+      border-color: var(--gold);
+      transform: scale(1.3);
+    }
+    .note-dot.wrong {
+      background: #c0392b;
+      border-color: #c0392b;
+      animation: shake 0.3s ease;
+    }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    /* ── Hint text ── */
+    .hint {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-align: center;
+      min-height: 1.2em;
+      transition: color 0.3s;
+    }
+    .hint.error { color: #c0392b; }
+    .hint.success { color: var(--gold); }
+
+    /* ── Piano container ── */
+    .piano-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+    .piano {
+      position: relative;
+      display: flex;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    /* ── White keys ── */
+    .key-white {
+      width: 52px;
+      height: 160px;
+      background: var(--white-key);
+      border: 1px solid #8a7a5a;
+      border-radius: 0 0 6px 6px;
+      cursor: pointer;
+      position: relative;
+      display: flex; align-items: flex-end; justify-content: center;
+      padding-bottom: 10px;
+      transition: background 0.08s;
+      z-index: 1;
+    }
+    .key-white:active, .key-white.active {
+      background: var(--white-key-active);
+    }
+    .key-white .key-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.6rem;
+      color: rgba(30,20,0,0.5);
+      letter-spacing: 0.05em;
+      pointer-events: none;
+    }
+    .key-white.active .key-label { color: rgba(13,17,23,0.8); }
+
+    /* ── Black keys ── */
+    .key-black {
+      width: 34px;
+      height: 100px;
+      background: var(--black-key);
+      border: 1px solid #0a0d16;
+      border-radius: 0 0 4px 4px;
+      cursor: pointer;
+      position: absolute;
+      top: 0;
+      z-index: 2;
+      transition: background 0.08s;
+      display: flex; align-items: flex-end; justify-content: center;
+      padding-bottom: 8px;
+    }
+    .key-black:active, .key-black.active {
+      background: var(--black-key-active);
+    }
+    .key-black .key-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.55rem;
+      color: rgba(242,234,216,0.3);
+      letter-spacing: 0.03em;
+      pointer-events: none;
+    }
+    .key-black.active .key-label { color: rgba(13,17,23,0.7); }
+
+    /* ── Piano stand line ── */
+    .piano-stand {
+      width: 100%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold) 80%, transparent);
+      opacity: 0.4;
+      margin-top: 2px;
+    }
+
+    /* ── Keyboard shortcuts hint ── */
+    .keyboard-hint {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.6rem;
+      color: rgba(136,152,170,0.5);
+      letter-spacing: 0.1em;
+      text-align: center;
+    }
+
+    /* ── Play tune hint button ── */
+    .btn-hint {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: none;
+      border: 1px solid var(--rule);
+      padding: 0.5rem 1.5rem;
+      cursor: pointer;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .btn-hint:hover { color: var(--gold); border-color: rgba(201,168,76,0.4); }
+
+    /* ── Success overlay ── */
+    #success {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1.5rem;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+    #success.show { opacity: 1; pointer-events: all; }
+    .success-title {
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      font-weight: 300;
+      color: var(--cream);
+      text-align: center;
+    }
+    .success-title em { font-style: italic; color: var(--gold); }
+    .success-sub {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+      text-align: center;
+    }
+    .btn-enter {
+      display: inline-block;
+      padding: 0.85rem 3rem;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      cursor: pointer;
+      background: none;
+      text-decoration: none;
+      transition: background 0.2s, color 0.2s;
+      animation: pulse 2s ease infinite;
+    }
+    .btn-enter:hover { background: var(--gold); color: var(--navy); animation: none; }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(201,168,76,0); }
+      50% { box-shadow: 0 0 0 8px rgba(201,168,76,0.12); }
+    }
+
+    /* ── Particle canvas ── */
+    #particles { position: fixed; inset: 0; pointer-events: none; z-index: 15; }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      .key-white { width: 38px; height: 120px; }
+      .key-black { width: 24px; height: 76px; }
+      .key-white .key-label { font-size: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+
+<!-- Gate screen -->
+<div id="gate">
+  <div>
+    <p class="gate-eyebrow">Welcome</p>
+    <h1 class="gate-title">Play to <em>Enter</em></h1>
+  </div>
+  <p class="gate-subtitle">Reproduce the melody to unlock the portfolio</p>
+
+  <!-- Progress dots -->
+  <div class="melody-display" id="melodyDisplay"></div>
+
+  <!-- Status hint -->
+  <p class="hint" id="hint">Press ▶ to hear the tune, then play it back</p>
+
+  <!-- Piano -->
+  <div class="piano-wrap">
+    <div class="piano" id="piano"></div>
+    <div class="piano-stand"></div>
+  </div>
+
+  <div style="display:flex; gap:1rem; align-items:center; flex-wrap:wrap; justify-content:center;">
+    <button class="btn-hint" id="playHint">▶ Play hint</button>
+    <button class="btn-hint" id="resetBtn" style="opacity:0.5;">↺ Reset</button>
+  </div>
+
+  <p class="keyboard-hint">or use keyboard: A S D F G H J K L — W E T Y U O P</p>
+</div>
+
+<!-- Success screen -->
+<div id="success">
+  <p style="font-family:'DM Mono',monospace;font-size:0.65rem;letter-spacing:0.2em;color:var(--gold);">Access granted</p>
+  <h2 class="success-title">Welcome<br>to <em>Alex Monroe</em></h2>
+  <p class="success-sub">The portfolio awaits</p>
+  <a href="index.html" class="btn-enter">Enter the portfolio →</a>
+</div>
+
+<script>
+(function () {
+  /* ────────── Audio Engine ────────── */
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let ctx = null;
+
+  function ensureCtx() {
+    if (!ctx) ctx = new AudioCtx();
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+
+  function playTone(freq, duration = 0.35, when = 0, volume = 0.28) {
+    ensureCtx();
+    const t = ctx.currentTime + when;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration * 0.85);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + duration);
+  }
+
+  /* ────────── Note frequencies ────────── */
+  const NOTES = {
+    C4:261.63, D4:293.66, E4:329.63, F4:349.23,
+    G4:392.00, A4:440.00, Bb4:466.16, B4:493.88,
+    C5:523.25, D5:587.33, E5:659.25, F5:698.46,
+    G5:783.99, A5:880.00, Bb5:932.33, B5:987.77,
+    Cs4:277.18, Ds4:311.13, Fs4:369.99, Gs4:415.30, As4:466.16,
+    Cs5:554.37, Ds5:622.25, Fs5:739.99, Gs5:830.61, As5:932.33
+  };
+
+  /* ────────── The secret melody: Für Elise opening ────────── */
+  const MELODY = ['E5','Ds5','E5','Ds5','E5','B4','D5','C5','A4'];
+  const MELODY_FREQS = MELODY.map(n => NOTES[n]);
+  const MELODY_DURATIONS = [0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.5];
+
+  /* ────────── Piano key layout ────────── */
+  // 2 octaves C4–B5 (14 white keys, 10 black keys)
+  const WHITE_KEYS = [
+    {note:'C4',label:'A'},{note:'D4',label:'S'},{note:'E4',label:'D'},
+    {note:'F4',label:'F'},{note:'G4',label:'G'},{note:'A4',label:'H'},
+    {note:'B4',label:'J'},
+    {note:'C5',label:'K'},{note:'D5',label:'L'},{note:'E5',label:';'},
+    {note:'F5',label:''},{note:'G5',label:''},{note:'A5',label:''},{note:'B5',label:''}
+  ];
+  const BLACK_KEYS = [
+    {note:'Cs4',label:'W',whiteIndex:0},{note:'Ds4',label:'E',whiteIndex:1},
+    {note:'Fs4',label:'T',whiteIndex:3},{note:'Gs4',label:'Y',whiteIndex:4},{note:'As4',label:'U',whiteIndex:5},
+    {note:'Cs5',label:'O',whiteIndex:7},{note:'Ds5',label:'P',whiteIndex:8},
+    {note:'Fs5',label:'',whiteIndex:10},{note:'Gs5',label:'',whiteIndex:11},{note:'As5',label:'',whiteIndex:12}
+  ];
+
+  /* ────────── Build piano DOM ────────── */
+  const pianoEl = document.getElementById('piano');
+  const WHITE_W = window.innerWidth <= 700 ? 38 : 52;
+  const BLACK_W = window.innerWidth <= 700 ? 24 : 34;
+
+  const keyEls = {}; // note → element
+
+  WHITE_KEYS.forEach((k, i) => {
+    const el = document.createElement('div');
+    el.className = 'key-white';
+    el.dataset.note = k.note;
+    if (k.label) {
+      const lbl = document.createElement('span');
+      lbl.className = 'key-label';
+      lbl.textContent = k.label;
+      el.appendChild(lbl);
+    }
+    pianoEl.appendChild(el);
+    keyEls[k.note] = el;
+  });
+
+  BLACK_KEYS.forEach((k) => {
+    const el = document.createElement('div');
+    el.className = 'key-black';
+    el.dataset.note = k.note;
+    el.style.left = (k.whiteIndex * WHITE_W + WHITE_W * 0.62) + 'px';
+    if (k.label) {
+      const lbl = document.createElement('span');
+      lbl.className = 'key-label';
+      lbl.textContent = k.label;
+      el.appendChild(lbl);
+    }
+    pianoEl.appendChild(el);
+    keyEls[k.note] = el;
+  });
+
+  /* ────────── Progress dots ────────── */
+  const displayEl = document.getElementById('melodyDisplay');
+  const dots = [];
+  MELODY.forEach(() => {
+    const d = document.createElement('div');
+    d.className = 'note-dot';
+    displayEl.appendChild(d);
+    dots.push(d);
+  });
+
+  /* ────────── Game state ────────── */
+  let progress = 0;
+  let locked = false;
+  const hintEl = document.getElementById('hint');
+
+  function flashKey(note, duration = 180) {
+    const el = keyEls[note];
+    if (!el) return;
+    el.classList.add('active');
+    setTimeout(() => el.classList.remove('active'), duration);
+  }
+
+  function handleNote(note) {
+    if (locked) return;
+    const freq = NOTES[note];
+    if (!freq) return;
+    playTone(freq, 0.4);
+    flashKey(note);
+
+    const expected = MELODY[progress];
+    if (note === expected) {
+      dots[progress].classList.add('hit');
+      progress++;
+      hintEl.className = 'hint';
+      hintEl.textContent = progress === MELODY.length
+        ? '✓ Complete!'
+        : `${progress} / ${MELODY.length} — keep going`;
+      if (progress === MELODY.length) {
+        locked = true;
+        setTimeout(unlock, 700);
+      }
+    } else {
+      /* Wrong note — flash error and reset */
+      const wrongDot = dots[progress];
+      wrongDot.classList.add('wrong');
+      setTimeout(() => wrongDot.classList.remove('wrong'), 400);
+      hintEl.className = 'hint error';
+      hintEl.textContent = 'Wrong note — starting over';
+      setTimeout(resetProgress, 600);
+    }
+  }
+
+  function resetProgress() {
+    progress = 0;
+    dots.forEach(d => { d.className = 'note-dot'; });
+    if (!locked) {
+      hintEl.className = 'hint';
+      hintEl.textContent = 'Press ▶ to hear the tune, then play it back';
+    }
+  }
+
+  /* ────────── Play hint ────────── */
+  let hinting = false;
+  document.getElementById('playHint').addEventListener('click', () => {
+    if (hinting || locked) return;
+    hinting = true;
+    ensureCtx();
+    hintEl.className = 'hint';
+    hintEl.textContent = 'Listen…';
+    let delay = 0;
+    MELODY.forEach((note, i) => {
+      const dur = MELODY_DURATIONS[i];
+      const d = delay;
+      setTimeout(() => {
+        flashKey(note, dur * 800);
+        playTone(NOTES[note], dur + 0.05, 0, 0.22);
+      }, d * 1000);
+      delay += dur + 0.05;
+    });
+    setTimeout(() => {
+      hinting = false;
+      hintEl.textContent = 'Now you try — play it back';
+      resetProgress();
+    }, delay * 1000 + 400);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (!locked) resetProgress();
+  });
+
+  /* ────────── Pointer events on piano ────────── */
+  pianoEl.addEventListener('pointerdown', (e) => {
+    const key = e.target.closest('[data-note]');
+    if (key) { e.preventDefault(); handleNote(key.dataset.note); }
+  });
+
+  /* ────────── Keyboard events ────────── */
+  const KEY_MAP = {
+    a:'C4', s:'D4', d:'E4', f:'F4', g:'G4', h:'A4', j:'B4',
+    k:'C5', l:'D5', ';':'E5',
+    w:'Cs4', e:'Ds4', t:'Fs4', y:'Gs4', u:'As4',
+    o:'Cs5', p:'Ds5'
+  };
+  const pressed = new Set();
+  document.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (pressed.has(k)) return;
+    pressed.add(k);
+    const note = KEY_MAP[k];
+    if (note) handleNote(note);
+  });
+  document.addEventListener('keyup', (e) => {
+    pressed.delete(e.key.toLowerCase());
+  });
+
+  /* ────────── Unlock sequence ────────── */
+  function unlock() {
+    hintEl.className = 'hint success';
+    hintEl.textContent = '✦ Access granted ✦';
+
+    /* Play a little triumphant arpeggio */
+    ['C4','E4','G4','C5'].forEach((n, i) => {
+      setTimeout(() => playTone(NOTES[n], 0.5, 0, 0.25), i * 120);
+    });
+
+    spawnParticles();
+
+    setTimeout(() => {
+      document.getElementById('gate').classList.add('unlocking');
+      setTimeout(() => {
+        document.getElementById('success').classList.add('show');
+      }, 600);
+    }, 800);
+  }
+
+  /* ────────── Particle burst ────────── */
+  const canvas = document.getElementById('particles');
+  const pctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  });
+
+  let particles = [];
+
+  function spawnParticles() {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    for (let i = 0; i < 120; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2 + Math.random() * 5;
+      particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.5,
+        size: 2 + Math.random() * 4,
+        alpha: 1,
+        color: Math.random() > 0.4 ? '#c9a84c' : '#f2ead8',
+        decay: 0.012 + Math.random() * 0.015
+      });
+    }
+    requestAnimationFrame(animParticles);
+  }
+
+  function animParticles() {
+    pctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles = particles.filter(p => p.alpha > 0.01);
+    particles.forEach(p => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.12;
+      p.alpha -= p.decay;
+      p.vx *= 0.99;
+      pctx.globalAlpha = p.alpha;
+      pctx.fillStyle = p.color;
+      pctx.beginPath();
+      pctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      pctx.fill();
+    });
+    pctx.globalAlpha = 1;
+    if (particles.length > 0) requestAnimationFrame(animParticles);
+  }
+})();
+</script>
+</body>
+</html>
